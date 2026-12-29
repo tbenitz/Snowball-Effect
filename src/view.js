@@ -10,7 +10,14 @@ const {max,min,sin,cos,abs,PI}=Math
 const damp=(dt,k)=>1-Math.exp(-k*dt)
 export const cameras=['Chase','Ground','Cinematic','Aerial','Overhead','Snowball POV','Free camera']
 export function renderer(canvas){
- const gl=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',alpha:false})
+ // Software WebGL has no hardware MSAA and can queue seconds of work.
+ const probe=document.createElement('canvas').getContext('webgl2')
+ const extension=probe?.getExtension('WEBGL_debug_renderer_info')
+ const device=extension?probe.getParameter(extension.UNMASKED_RENDERER_WEBGL):''
+ const cpu=/swiftshader|llvmpipe|softpipe|software rasterizer|basic render driver/i.test(device)
+ probe?.getExtension('WEBGL_lose_context')?.loseContext()
+ const gl=new T.WebGLRenderer({canvas,antialias:!cpu,powerPreference:'high-performance',alpha:false})
+ gl.software=cpu
  gl.shadowMap.type=T.PCFShadowMap
  return gl
 }
@@ -48,7 +55,7 @@ function finish(scene,w,o){
 export class View{
  constructor(gl,o,menu=false){
   this.gl=gl;this.o=o;this.menu=menu
-  const scene=this.scene=new T.Scene(),w=this.w=new World(o)
+  const scene=this.scene=new T.Scene(),w=this.w=new World({...o,economy:gl.software&&o.quality===0})
   this.camera=new T.PerspectiveCamera(54,1,.02,4500)
   gl.shadowMap.enabled=o.quality>0
   this.field=new Field(w,o,menu)
@@ -70,7 +77,8 @@ export class View{
  resize(){
   const {camera,gl,o,menu}=this
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
-  const maxPixels=menu?2100000:[620000,1040000,1650000,2690000][o.quality]
+  const maxPixels=gl.software?(menu?510000:[225000,415000,700000,925000][o.quality]):
+   menu?[910000,1540000,1900000,2100000][o.quality]:[620000,1040000,1650000,2690000][o.quality]
   gl.setPixelRatio(min(devicePixelRatio,Math.sqrt(maxPixels/(innerWidth*innerHeight)))*this.ratio)
   gl.setSize(innerWidth,innerHeight,false)
  }
@@ -196,11 +204,25 @@ export class View{
   this.fx.update(sim,b,items,t,elapsed)
   this.gl.render(scene,c)
  }
+ ready(){
+  if(!this.fence)return true
+  const context=this.gl.getContext()
+  if(context.clientWaitSync(this.fence,0,0)===context.TIMEOUT_EXPIRED)return false
+  context.deleteSync(this.fence);this.fence=null
+  return true
+ }
  render(b,dt){
   if(this.optics)this.optics.draw(this.gl,this.scene,this.camera,this.w,b,dt)
   else this.gl.render(this.scene,this.camera)
+  if(this.gl.software){
+   const context=this.gl.getContext()
+   if(this.fence)context.deleteSync(this.fence)
+   this.fence=context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE,0)
+   context.flush()
+  }
  }
  dispose(){
+  if(this.fence)this.gl.getContext().deleteSync(this.fence)
   this.optics?.dispose()
   this.scenery.dispose()
   this.w.dispose()

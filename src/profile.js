@@ -28,7 +28,7 @@ export class Profile{
    db.onsuccess=()=>{
     this.db=db.result
     const req=this.db.transaction('records').objectStore('records').get('rider')
-    req.onsuccess=()=>{if(req.result)Object.assign(this.data,req.result);ok()}
+    req.onsuccess=()=>{if(req.result){this.returning=true;Object.assign(this.data,req.result)}ok()}
     req.onerror=err
    }
   })

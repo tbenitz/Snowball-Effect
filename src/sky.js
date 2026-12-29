@@ -253,8 +253,8 @@ export function horizon(light,o,grain,seed) {
   const m=o.mount
   const scale=[1,.99,.8,.94,.92,1.35,.99,.94,1.1,.98,1.06,.92][m]
   for(let band=0;band<2;band++) {
-    const resolution=[96,152,192,240][o.quality], sectors=8
-    const nz=band?[13,18,20,24][o.quality]:[29,40,47,56][o.quality]
+    const resolution=o.economy?68:[96,152,192,240][o.quality], sectors=8
+    const nz=o.economy?(band?9:20):band?[13,18,20,24][o.quality]:[29,40,47,56][o.quality]
     const dist=band?1060:2210, k=seed+8901*band
     const peaks=[]
     for(let i=-12;i<=12;i++) {

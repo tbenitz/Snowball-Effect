@@ -330,7 +330,7 @@ export class World {
       }
       for(let i=block-tail;i<=block+extent;i++) {
         const d=abs(i-block)
-        const step=d<2 ? (this.q>0||i===0?1:2) : d<4?2:4
+        const step=this.o.economy?(d<2?2:4):d<2?(this.q>0||i===0?1:2):d<4?2:4
         this.wanted.set(i,step)
         const existing=this.chunks.get(i)
         if(existing && existing.userData.step<=step) continue

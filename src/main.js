@@ -10,7 +10,7 @@ let cfg,view,gl,sim,state='menu',keys={},last=0,dtBank=0,then=0,countdown=0,hudT
 let nextSize=0,breaks=0,lastBreak=-1
 const sizes=[[.3,'Scoop up snow clumps'],[1,'Roll over small rocks'],[3,'Break through fences'],[5,'Knock down trees'],[10,'Send cars flying'],[20,'Smash cabins'],[40,'Flatten the village'],[75,'Mountain-sized!']]
 let run,ghost,input=[],path=[],hits=[],replayTick=0,rate=1,playing=false,hide=false,recorder,pausedHelp=false
-let renderCount=0,renderStart=0,noticeUntil=0,menuKey='',scrollID,drag,quiet=false
+let drawStamp=0,replayFrame=0,renderCount=0,renderStart=0,noticeUntil=0,menuKey='',scrollID,drag,quiet=false
 const canvas=$('view')
 const keyMap={KeyW:'up',KeyS:'down',KeyA:'left',KeyD:'right',ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',ShiftLeft:'compact',ShiftRight:'compact',Space:'boost',KeyR:'recover',KeyQ:'use'}
 const flash=(msg,ms=2600)=>{
@@ -82,7 +82,7 @@ function setup(o,replay=false){
   while(sizes[nextSize]&&sizes[nextSize][0]<=sim.stats.diameter)nextSize++
   ghost=o.ghost?profile.data.best[profile.id(o)]?.path:null
  }
- renderStart=performance.now();renderCount=0;hudTime=-1
+ drawStamp=renderStart=performance.now();replayFrame=0;renderCount=0;hudTime=-1
 }
 function start(o=options(cfg)){
  hide=false;stateTo('ready');countdown=3
@@ -113,14 +113,13 @@ function complete(){
  report(run,profile.add(run))
 }
 function frame(now){
- const dt=Math.max(.0001,Math.min(.125,(now-last)*.001));last=now
+ const elapsed=Math.max(0,(now-last)*.001),dt=Math.max(.0001,Math.min(.125,elapsed));last=now
  if(state==='menu'){
-  if(now-then>=1000/25&&$('overlay').hidden){view.menuFrame(now*.001,Math.min(.09,(now-then)*.001));then=now}
+  if(now-then>=1000/(gl.software?6:25)&&$('overlay').hidden&&view.ready()){view.menuFrame(now*.001,Math.min(.09,(now-then)*.001));then=now}
  }else if(state==='ready'){
-  countdown-=dt
+  countdown-=elapsed
   $('count').textContent=countdown>0?Math.ceil(countdown):'GO!'
-  view.draw(sim,dt)
-  if(countdown<=0){state='race';document.body.dataset.state='race'}
+  if(countdown<=0){state='race';document.body.dataset.state='race';renderStart=now;renderCount=0}
  }else if(state==='race'){
   dtBank+=dt
   while(dtBank>=step&&!sim.finished){
@@ -135,12 +134,14 @@ function frame(now){
   if(sim.time>.65)$('count').textContent=''
   if(sim.time>noticeUntil)$('notice').textContent=''
   if(now-hudTime>75||hudTime<0){hud(sim);hudTime=now}
-  tune(now)
-  view.draw(sim,dt,keys,ghost&&ghostAt(ghost,sim.time))
+  if(view.ready()||sim.finished){
+   tune(now)
+   view.draw(sim,Math.max(dt,Math.min(.12,(now-drawStamp)*.001)),keys,ghost&&ghostAt(ghost,sim.time))
+   drawStamp=now
+  }
   sound.update(sim,sim.o)
   if(sim.finished)complete()
  }else if(state==='replay'){
-  const previous=replayTick
   if(playing){
    dtBank+=dt*rate
    while(dtBank>=step&&replayTick<run.inputs.length){
@@ -148,7 +149,10 @@ function frame(now){
    }
    if(replayTick>=run.inputs.length){playing=false;$('rpToggle').textContent='Play'}
   }
-  view.draw(sim,dt,keys,null,(replayTick-previous)*step)
+  if(view.ready()){
+   view.draw(sim,Math.max(dt,Math.min(.12,(now-drawStamp)*.001)),keys,null,Math.min(.25,(replayTick-replayFrame)*step))
+   drawStamp=now;replayFrame=replayTick
+  }
   showPosition()
  }
  requestAnimationFrame(frame)
@@ -186,7 +190,7 @@ function seek(t){
   }
  }finally{quiet=false}
  view.snap=true
- view.scenery.time=sim.time
+ replayFrame=replayTick;view.scenery.time=sim.time
  view.draw(sim,.016,keys,null,step)
  $('rpToggle').textContent='Play'
  showPosition()
@@ -335,7 +339,7 @@ function bind(){
  window.addEventListener('resize',()=>{
   if(!view)return
   view.resize()
-  if(sim&&['pause','result'].includes(state))view.render(sim.player,0)
+  if(sim&&['pause','result','ready'].includes(state))view.render(sim.player,0)
  })
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
  canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY]})
@@ -352,7 +356,11 @@ async function main(){
  profile.onError=()=>flash('Storage unavailable. Progress will last for this tab only.',5000)
  try{await profile.open()}catch{profile.onError()}
  cfg=profile.data.settings={...structuredClone(defaults),...profile.data.settings}
- gl=renderer(canvas);bind();menu()
+ gl=renderer(canvas)
+ if(gl.software&&!profile.returning)cfg.quality=0
+ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();pause();flash('Graphics interrupted. Waiting for Chrome to restore the scene.',7000)})
+ canvas.addEventListener('webglcontextrestored',()=>{view.fence=null;view.resize();flash('Graphics restored')})
+ bind();menu()
  requestAnimationFrame(frame)
 }
 main().catch(err=>{console.error(err);flash('Could not start the mountain. Check WebGL 2 in Chrome and reload. '+err.message,60000)})

@@ -6,7 +6,7 @@ Roll an 8 cm snowball from the summit into the resort below. Make a beeline down
 
 ## Getting started
 
-Choose the mountain and event with the arrows, or click their names for the full lists. **Run settings** opens from the gear. Start with Medium graphics. For a slower Chromebook, try Low with two rivals. Chrome needs WebGL 2 and hardware acceleration for the best experience.
+Choose the mountain and event with the arrows, or click their names for the full lists. **Run settings** opens from the gear. Start with Medium graphics. For a slower Chromebook, try Low with two rivals. Browsers using a recognized software renderer start on Low and limit queued graphics work. Chrome needs WebGL 2 and hardware acceleration for the best experience.
 
 | Keys | Action |
 | --- | --- |
