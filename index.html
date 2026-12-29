@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#102435">
+<title>Snowball Effect • Alpine Arcade</title>
+<link rel="icon" href="./peak.svg">
+<link rel="preload" href="./vendor/display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body data-state="menu">
+<canvas id="view" aria-label="3D mountain"></canvas>
+<div id="shade"></div>
+<main id="home">
+<header class="spread"><div class="brand"><img src="./peak.svg" alt="">ALPINE <span>ARCADE</span></div>
+<div class="icons" id="tools"></div></header>
+<section id="intro">
+<h1><span>SNOWBALL</span><span>EFFECT<i></i><i></i><i></i></span></h1>
+<div id="choices"></div>
+<button id="start" class="go" data-act="start" disabled><span id="goText">LOADING</span><b id="goArrow"></b></button>
+</section>
+<footer class="spread"><nav id="links"></nav><div id="weather"></div></footer>
+</main>
+<div id="hud" hidden>
+<section id="raceTop">
+<div id="rank"></div>
+<div id="course"><div class="spread"><b id="courseName"></b><b id="distance"></b></div><div class="rail"><div id="progress"></div></div></div>
+<button class="icon" id="pause" title="Pause (Esc)" data-act="pause" aria-label="Pause"></button>
+</section>
+<canvas id="mini" width="220" height="268"></canvas>
+<div id="notice"></div><div id="count"></div>
+<section id="meters"><div id="speed"></div><div id="size"></div></section>
+<section id="status"><div id="goal"></div><div id="pickup"></div></section>
+<div id="hint"></div>
+<div id="touch"></div>
+</div>
+<div id="replay" hidden></div>
+<div id="overlay" hidden><section class="panel" role="dialog" aria-modal="true" aria-labelledby="title">
+<header class="spread"><h2 id="title"></h2><button class="icon" id="close" data-act="close" aria-label="Close"></button></header>
+<div id="content"></div>
+<section id="actions"></section></section></div>
+<div id="flash" role="status"></div>
+<noscript>Enable JavaScript and WebGL 2 to play.</noscript>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
