@@ -53,6 +53,6 @@ The environments are original procedural interpretations of mountain regions. Av
 
 ## Publishing
 
-The source of truth is `main`. GitHub Pages serves the root of `gh-pages`. After testing a release, fast-forward the publishing branch to the tested source commit with `git push origin main:gh-pages`. Both branches use the same files.
+GitHub Pages publishes the root of `main`. Test and push changes to `main` and check the Pages build in [Actions](https://github.com/tbenitz/Snowball-Effect/actions). No separate website build is required.
 
 Three.js and the Anton, Manrope and Barlow Condensed fonts are included with their respective license files under `vendor/`.
