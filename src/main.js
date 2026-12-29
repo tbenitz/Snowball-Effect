@@ -6,7 +6,9 @@ import {Sound} from './audio.js'
 import { $,btn,panel,home,settings,choose,help,customize,records,report,options,initUI,modeList,clock,hud,diam } from './ui.js'
 
 const profile=new Profile(),sound=new Sound(),step=1/90
-let cfg,view,gl,sim,state='menu',keys={},last=0,dtBank=0,then=0,stamp=0,countdown=0,hudTime=0
+let cfg,view,gl,sim,state='menu',keys={},last=0,dtBank=0,then=0,countdown=0,hudTime=0
+let nextSize=0,breaks=0,lastBreak=-1
+const sizes=[[.3,'Scoop up snow clumps'],[1,'Roll over small rocks'],[3,'Break through fences'],[5,'Knock down trees'],[10,'Send cars flying'],[20,'Smash cabins'],[40,'Flatten the village'],[75,'Mountain-sized!']]
 let run,ghost,input=[],path=[],hits=[],replayTick=0,rate=1,playing=false,hide=false,recorder,pausedHelp=false
 let renderCount=0,renderStart=0,noticeUntil=0,menuKey='',scrollID,drag,quiet=false
 const canvas=$('view')
@@ -22,6 +24,7 @@ function stateTo(next){
  $('overlay').hidden=true
  keys={};dtBank=0
  if(!['race','ready'].includes(next))sound.mute()
+ $('home').inert=false
 }
 function notify(msg,seconds=1.2){
  $('notice').textContent=msg;noticeUntil=(sim?.time||0)+seconds
@@ -31,7 +34,7 @@ function menu(){
  stateTo('menu')
  const o=options(cfg,true)
  home(cfg)
- const key=JSON.stringify(o)
+ const key=JSON.stringify([o.mount,o.seed,o.weather,o.quality,o.slope,o.trees,o.obstacles,o.timeOfDay,o.skin,o.tint,o.depth,o.wind,o.length])
  if(!view?.menu||menuKey!==key){
   view?.dispose()
   menuKey=key
@@ -41,13 +44,24 @@ function menu(){
  $('goText').textContent='START RUN';$('start').disabled=false
 }
 function event(type,d){
- if(quiet)return
+ if(quiet){
+  if(type==='break'&&!d.slide&&!d.ball.index){
+   view.rollers[0].r=d.ball.r;view.rollers[0].catch(d.obj.type)
+  }
+  return
+ }
  let b=d.ball,player=sim?.player||b
  view.event(type,d,player)
  if(state==='race')sound.event(type,d,player)
  if(!b||b.index||state!=='race')return
  if(['hit','break','crash'].includes(type)&&!d.slide&&(hits.length===0||sim.time-hits.at(-1)>.7))hits.push(sim.time)
  switch(type){
+  case 'break':
+   if(!d.slide){
+    breaks=sim.time-lastBreak<1.35?breaks+1:1;lastBreak=sim.time
+    if(breaks===3||breaks%5===0)notify('Smash streak · '+breaks+' objects',.88)
+   }
+   break
   case 'collect':if(d.power>=0)notify('Q · '+powers[d.power]);break
   case 'use':notify(powers[d.power]);break
   case 'recover':notify('Back at checkpoint');view.snap=true;break
@@ -64,6 +78,8 @@ function setup(o,replay=false){
  if(replay){replayTick=0;view.snap=true}
  else{
   input=[];hits=[];path=[sample(sim)]
+  nextSize=0;breaks=0;lastBreak=-1
+  while(sizes[nextSize]&&sizes[nextSize][0]<=sim.stats.diameter)nextSize++
   ghost=o.ghost?profile.data.best[profile.id(o)]?.path:null
  }
  renderStart=performance.now();renderCount=0;hudTime=-1
@@ -99,7 +115,7 @@ function complete(){
 function frame(now){
  const dt=Math.max(.0001,Math.min(.125,(now-last)*.001));last=now
  if(state==='menu'){
-  if(now-then>=1000/30){view.menuFrame(now*.001,Math.min(.09,(now-then)*.001));then=now}
+  if(now-then>=1000/25&&$('overlay').hidden){view.menuFrame(now*.001,Math.min(.09,(now-then)*.001));then=now}
  }else if(state==='ready'){
   countdown-=dt
   $('count').textContent=countdown>0?Math.ceil(countdown):'GO!'
@@ -112,14 +128,19 @@ function frame(now){
    if(sim.tick%9===0)path.push(sample(sim))
    dtBank-=step
   }
+  if(sizes[nextSize]&&sim.stats.diameter>=sizes[nextSize][0]){
+   const [v,label]=sizes[nextSize++]
+   if(!sim.golf&&!sim.king)notify(diam(v)+' · '+label,1.48)
+  }
   if(sim.time>.65)$('count').textContent=''
   if(sim.time>noticeUntil)$('notice').textContent=''
   if(now-hudTime>75||hudTime<0){hud(sim);hudTime=now}
+  tune(now)
   view.draw(sim,dt,keys,ghost&&ghostAt(ghost,sim.time))
   sound.update(sim,sim.o)
   if(sim.finished)complete()
-  tune(now)
  }else if(state==='replay'){
+  const previous=replayTick
   if(playing){
    dtBank+=dt*rate
    while(dtBank>=step&&replayTick<run.inputs.length){
@@ -127,7 +148,7 @@ function frame(now){
    }
    if(replayTick>=run.inputs.length){playing=false;$('rpToggle').textContent='Play'}
   }
-  view.draw(sim,dt,keys)
+  view.draw(sim,dt,keys,null,(replayTick-previous)*step)
   showPosition()
  }
  requestAnimationFrame(frame)
@@ -165,6 +186,8 @@ function seek(t){
   }
  }finally{quiet=false}
  view.snap=true
+ view.scenery.time=sim.time
+ view.draw(sim,.016,keys,null,step)
  $('rpToggle').textContent='Play'
  showPosition()
 }
@@ -241,7 +264,7 @@ function handle(act,button){
   case 'home':menu();break
   case 'restart':start(sim.o);break
   case 'finish':sim.end();complete();break
-  case 'retry':start(run.o.random?options(cfg):run.o);break
+  case 'retry':start(run.o);break
   case 'watch':watch();break
   case 'toggle':
    if(replayTick>=run.inputs.length)seek(0)
@@ -255,7 +278,7 @@ function handle(act,button){
    break
   }
   case 'cam':camera();break
-  case 'shot':gl.render(view.scene,view.camera);canvas.toBlob(blob=>download(blob,'png'));break
+  case 'shot':view.render(sim.player,0);canvas.toBlob(blob=>download(blob,'png'));break
   case 'record':record(button);break
   case 'back':if(recorder?.state==='recording')recorder.stop();stateTo('result');report(run);break
  }
@@ -272,8 +295,14 @@ function bind(){
   if(a.type==='number'&&(!a.value||!a.validity.valid))return
   cfg[k]=a.type==='checkbox'?a.checked:typeof defaults[k]==='number'?+a.value:a.value
   if(a.type==='range')a.nextElementSibling.textContent=a.value+a.dataset.suffix
-  if(k==='start'&&cfg.max<cfg.start)cfg.max=Math.ceil(cfg.start)
-  if(k==='max'&&cfg.start>cfg.max)cfg.start=cfg.max
+  if(k==='start'&&cfg.max<cfg.start){
+   cfg.max=Math.ceil(cfg.start)
+   const maxSize=document.querySelector('[data-option=max]')
+   maxSize.value=cfg.max;maxSize.nextElementSibling.textContent=cfg.max+' m'
+  }
+  if(k==='max'&&cfg.start>cfg.max){
+   cfg.start=cfg.max;document.querySelector('[data-option=start]').value=cfg.start
+  }
   if(k==='volume')sound.volume(cfg.volume)
  })
  document.addEventListener('keydown',e=>{
@@ -292,7 +321,10 @@ function bind(){
   if(!['race','ready','replay'].includes(state))return
   const k=keyMap[e.code]
   if(k)e.preventDefault()
-  if(e.repeat)return
+  if(e.repeat){
+   if(k&&!['boost','recover','use'].includes(k))keys[k]=true
+   return
+  }
   if(state==='replay'&&e.code==='Space')handle('toggle')
   else if(k)keys[k]=true
   else if(e.code==='KeyC')camera()
@@ -300,7 +332,11 @@ function bind(){
  })
  document.addEventListener('keyup',e=>{const k=keyMap[e.code];if(k&&!['recover','use','boost'].includes(k))keys[k]=false})
  window.addEventListener('blur',()=>{keys={};if(state==='race')pause()})
- window.addEventListener('resize',()=>view?.resize())
+ window.addEventListener('resize',()=>{
+  if(!view)return
+  view.resize()
+  if(sim&&['pause','result'].includes(state))view.render(sim.player,0)
+ })
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
  canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY]})
  canvas.addEventListener('pointermove',e=>{if(drag){view.orbit(e.clientX-drag[0],e.clientY-drag[1]);drag=[e.clientX,e.clientY]}})

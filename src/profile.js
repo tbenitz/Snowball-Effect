@@ -18,7 +18,7 @@ export const upgrades=['Adhesion','Compaction','Integrity','Steering','Speed con
 export const badges={'First tracks':s=>s.distance>=100,'High roller':s=>s.diameter>=40,'Timber!':s=>s.trees>=15,'Air time':s=>s.longestJump>=45,'Express line':s=>s.maxSpeed>=48,'Podium':(s,r)=>s.rank<=3&&r.o.mode==='race'&&r.o.opponents>=3,'Flag hunter':(s,r)=>r.o.mode==='golf','Unburied':(s,r)=>r.o.mode==='escape'&&r.result==='Avalanche outrun'}
 export class Profile{
  constructor(){
-  this.data={settings:{...defaults},xp:0,badges:[],history:[],best:{},trophy:{},overall:{},course:{}}
+  this.data={settings:structuredClone(defaults),xp:0,badges:[],history:[],best:{},trophy:{},overall:{},course:{}}
  }
  async open(){
   await new Promise((ok,err)=>{
@@ -42,7 +42,11 @@ export class Profile{
   }catch(e){this.onError?.()}
  }
  get points(){return Math.max(0,Math.floor(this.data.xp/150)-this.data.settings.upgrades.reduce((a,b)=>a+b,0))}
- id(o){return [o.daily?'daily':'free',o.mount,o.seed,o.mode,o.physics,o.length,o.start,o.slope,o.growth,o.opponents].join('/')}
+ id(o){
+  const keys=['daily','mount','seed','mode','physics','length','slope','depth','weather','trees','obstacles',
+   'difficulty','start','max','growth','gravity','resistance','destruction','opponents','wind','avalanche','powers','assist','upgrades']
+  return JSON.stringify(keys.map(k=>o[k]))
+ }
  add(run){
   const p=this.data,o=run.o,s=run.stats,id=this.id(o)
   const record={when:run.when,label:run.result,o,stats:s}

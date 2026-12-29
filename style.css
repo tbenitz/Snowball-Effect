@@ -141,3 +141,9 @@ dd{margin:2px 0 0;font-size:18px;font-weight:800}
  #start{height:38px}.arrows button,.icon{width:28px;height:28px}
  #hint{display:none}#mini{width:64px}#speed{font-size:16px}
 }
+.choice b{display:block;line-height:1.12}
+.choice>button>div{min-width:0}
+#hud #rank,#distance,#speed,#size,#goal{font-variant-numeric:tabular-nums}
+#home[inert]{pointer-events:none}
+@media (max-width:440px),(max-height:600px){.choice b{font-size:15px}}
+@media (prefers-reduced-motion:reduce){button{transition:none}}

@@ -54,7 +54,7 @@ class Tracks{
   for(let j=0;j<limit;j++)for(let u=0;u<6;u++){
    const k=j*14+u;ix.push(k,k+1,k+7,k+7,k+1,k+8)
   }
-  g.setIndex(ix);g.setAttribute('position',p);g.setAttribute('color',c)
+  this.g=g;g.setIndex(ix);g.setDrawRange(0,0);g.setAttribute('position',p);g.setAttribute('color',c)
   const m=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,transparent:true,side:T.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}))
   m.frustumCulled=false;scene.add(m)
  }
@@ -80,7 +80,7 @@ class Tracks{
    }
    j++
   }
-  if(prev&&gap<max(6,2*r)){this.k++;for(let a of [this.c,this.p]){a.addUpdateRange(t*14*a.itemSize,14*a.itemSize);a.needsUpdate=true}}
+  if(prev&&gap<max(6,2*r)){this.k++;this.g.setDrawRange(0,min(this.limit,this.k)*36);for(let a of [this.c,this.p]){a.addUpdateRange(t*14*a.itemSize,14*a.itemSize);a.needsUpdate=true}}
   this.last[i]={x,s,arr}
  }
 }
@@ -142,14 +142,14 @@ export class Effects{
    }
   }
   for(const roll of this.menu?[b]:sim.balls){
-   if(abs(roll.s-s)>115)continue
+   if(abs(roll.s-s)>115||dt<=0)continue
    if(!this.menu)this.tracks.mark(roll)
    if(!roll.grounded&&!this.menu)continue
-   const m=this.menu?160:roll.index?12:min(90,roll.speed*3)
+   const m=this.menu?128:roll.index?12:min(90,roll.speed*3)
    for(let i=0;i<Math.floor(m*dt+rand());i++){
     const a=rand()<.5?1:-1,q=roll.r,xx=roll.x+q*a*(.49+rand()*.39),yy=roll.y-q*.77,zz=-roll.s+q*(rand()*.92-.62)
     const p=this.dark?0x8cb3dc:0xf7fbff
-    cloud.add(xx,yy,zz,a*q*(.56+rand()*1.4),rand()*q*1.22,q*.48,q*(.3+rand()*.87),.77,.36*q,p,.59)
+    cloud.add(xx,yy,zz,a*q*(.56+rand()*1.4),rand()*q*1.22,q*.48,q*(.21+rand()*.84),.77,.36*q,p,.36)
     for(let j=0;j<3;j++)flakes.add(xx,yy,zz,a*q*rand()*2.46,q*rand()*3.35,q*rand()*1.5,q*(.005+rand()**4*.062),.6,6*q,p,.92)
    }
   }

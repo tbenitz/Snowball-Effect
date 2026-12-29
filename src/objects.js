@@ -96,9 +96,17 @@ export class Field{
     let {x,s,type}=list[n]
     if(type==='power'||s<20&&Math.abs(x)<14||s<80&&x>0&&x<21)list.splice(n,1)
    }
-   if(i===0){
+   if(i===0&&(ice||rocky)){
+    for(const side of [-1,1])for(let j=0;j<14;j++){
+     const s=9+j*3.5,x=side*(6+j*.65+r()*7)
+     add(ice?'ice':'rock',x,s,.42+r()*2.2,r()*6.28)
+    }
+    if(m===8)add('waterfall',-11,27,1.3)
+   }else if(i===0){
     for(const [x,s,k] of [[-11,10,1.35],[17,21,1.18],[21,18,1.5],[25,24,1.75],[13,24,.97],[11,31,.66],[14,34,1],[8,48,.74],[-7,28,.86],[-4,31,1.15],[-3,34,.8]])add('tree',x,s,k,r()*6.28)
-    add('cabin',4,39,.86,-.36)
+    if(m===7){
+     add('tunnel',4,43,1.2,-.2);add('plow',2,29,1,-.25)
+    }else add(resort?'lodge':'cabin',4,39,.86,-.36)
     add('fence',5,33,1,.16);add('fence',8.8,33.6,1,.16)
    }
   }

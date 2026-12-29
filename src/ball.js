@@ -42,9 +42,9 @@ function shell(n){
   const a=sin(x*6+y*3)*sin(z*5-y*4)*cos(y*7+x*4)
   const b=sin(x*22+y*12)*cos(z*26+y*11)+sin(x*17+y*36)*sin(z*28-y*6)
   const d=sin(x*119+z*68)*sin(y*124-z*54)
-  const s=1+.043*a+.013*b+.005*d
+  const s=1+.047*a+.015*b+.006*d
   p.setXYZ(i,x*s,y*s,z*s)
-  const m=.88+.11*a+.065*b+.055*d
+  const m=.95+.11*a+.065*b+.055*d
   col.push(m-.02,m,m+.03)
  }
  g.setAttribute('color',new T.Float32BufferAttribute(col,3))
@@ -86,6 +86,20 @@ export class Roller{
   let mesh=new T.Mesh(shell(main?(o.quality===0?72:144):28),mat)
   mesh.castShadow=!ghost;mesh.receiveShadow=true;spin.add(mesh)
   if(ghost)return
+  if(main){
+   const pale=!['night','aurora'].includes(o.weather)&&o.timeOfDay!=='night'
+   mat.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+     // Diffuse bounce from the sunlit snowpack and grazing light through ice.
+     float edge=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.);
+     float grain=texture2D(normalMap,vNormalMapUv*1.5).x;
+     float scatter=clamp(.49+.48*normal.y+.26*normal.x,.0,1.);
+     float shine=smoothstep(.77,.96,grain)*smoothstep(.5,.99,scatter);
+     outgoingLight+=diffuseColor.rgb*(.35*scatter+.21*edge+shine)*${pale?'1.0':'.16'};
+     #include <opaque_fragment>
+    `)
+   }
+  }
   const sh=this.sh=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({transparent:true,color:0x133562,map:radial(),depthWrite:false,opacity:.87,polygonOffset:true,polygonOffsetFactor:-2}))
   scene.add(sh)
   const skinGeo=new T.IcosahedronGeometry(1,main?1:0)
@@ -96,8 +110,8 @@ export class Roller{
    d.scale.set(width,height,depth);d.updateMatrix()
   }
   for(let j=0;j<clumps.count;j++){
-   const a=.017+r()**3*.098
-   place(1-a*.41,a*1.3,a,a*1.04)
+   const a=.012+r()**3*.043
+   place(1-a*.53,a*1.26,a,a*1.17)
    clumps.setMatrixAt(j,d.matrix)
    clumps.setColorAt(j,new T.Color().setScalar(.66+r()*.33))
   }
@@ -122,7 +136,7 @@ export class Roller{
    this.bits=[]
    this.rotRand=r
    if(menu){
-    for(const [x,y,z,q] of [[-.78,.48,.42,.5],[.85,.2,.39,.37],[-.5,-.76,.3,.2],[.28,.88,.25,.24],[-.16,.62,.72,.17]])this.catch('tree',new V(x,y,z),q)
+    for(const [x,y,z,q] of [[-.85,.44,.29,.53],[.95,.17,.24,.41],[-.5,-.76,.3,.2],[.28,.88,.25,.24],[-.16,.62,.72,.17]])this.catch('tree',new V(x,y,z),q)
    }
   }
  }

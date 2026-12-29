@@ -27,19 +27,19 @@ const ic=(k,id,label)=>'<button class="icon" title="'+label+'" aria-label="'+lab
 export const modeList=Object.keys(modes)
 export const mountainList=[...mountains,'Random Mountain']
 const weatherNames=['Sunny','Sunrise','Sunset','Overcast','Light snow','Heavy snow','Blizzard','Moonlight','Northern lights','Mountain fog']
-const descriptions=['Beat the other snowballs to the finish.','Build the widest ball before the finish.','Smash as much of the resort as you can.','Clock the fastest speed on the mountain.','Stay ahead of the avalanche. Three seconds buried ends the run.','Aim with A/D and launch with Space. Reach the flag in the fewest shots.','Hold the center ring for 75 seconds. Earn bonus points for knocking rivals out.','Keep rolling through new terrain. Finish from the pause menu.','Choose your starting size, physics and upgrades. No time limit or rankings.','One course and objective worldwide, reset at midnight UTC.']
+const descriptions=['Beat the other snowballs to the finish.','Build the widest ball before the finish.','Smash as much of the resort as you can.','Clock the fastest speed on the mountain.','Stay ahead of the avalanche. Three seconds buried ends the run.','Aim with A/D and launch with Space. Reach the flag in the fewest shots.','Score for time in the center ring and for bumping rivals out. Most points after 75 s wins.','Keep rolling through new terrain. Finish from the pause menu.','Choose your starting size, physics and upgrades. No time limit or rankings.','One course and objective worldwide, reset at midnight UTC.']
 const terrainNames=['Timberline and mines','Chalets and gondolas','Forests and frozen lakes','Deep powder through firs','Blue ice and crevasses','Steep ridges and crags','Chairlifts and empty lodges','Tunnels and winding asphalt','Narrow ice canyons','Snow-covered streets','Dark rock and loose gravel','Aurora over the pines','A fresh seed every run']
 export const dist=x=>x>=1000?(x/1000).toFixed(2)+' km':Math.round(x)+' m'
 export const diam=x=>x<1?Math.round(x*100)+' cm':x.toFixed(2)+' m'
 export const mass=x=>x>=1e6?(x/1e6).toFixed(2)+' kt':x>=1e3?(x/1000).toFixed(1)+' t':x>=1?x.toFixed(1)+' kg':Math.round(x*1000)+' g'
 export const speed=x=>(x*3.6).toFixed(1)+' km/h'
-export const clock=t=>Math.floor(t/60)+':'+(t%60).toFixed(1).padStart(4,'0')
+export const clock=t=>{const n=Math.round(t*10);return Math.floor(n/600)+':'+((n%600)/10).toFixed(1).padStart(4,'0')}
 const dailySeed=()=>Math.floor(Date.now()/86400000)
 export function options(cfg,menu=false){
  const o=structuredClone(cfg)
  if(o.mode==='daily'){
   let d=dailySeed()
-  Object.assign(o,{...defaults,quality:o.quality,map:o.map,ghost:o.ghost,volume:o.volume,shake:o.shake,camera:o.camera,skin:o.skin,tint:o.tint,mode:['mass','speed','derby','race'][d%4],mount:(d*7)%12,seed:d*193,weather:weather[d%10],daily:true})
+  Object.assign(o,{...structuredClone(defaults),quality:o.quality,map:o.map,ghost:o.ghost,volume:o.volume,shake:o.shake,camera:o.camera,skin:o.skin,tint:o.tint,mode:['mass','speed','derby','race'][d%4],mount:(d*7)%12,seed:d*193,weather:weather[d%10],daily:true})
  }
  if(o.mount===12){
   o.random=true
@@ -68,9 +68,10 @@ export function home(cfg){
  }
  $('choices').innerHTML=choice('mountain','Mountain',mountainList[d?o.mount:cfg.mount])+choice('mode','Game mode',modes[cfg.mode])
  const wi=weather.indexOf(o.weather)
- $('weather').innerHTML=icon(wi<3?'sun':wi===3||wi===9?'cloud':wi<7?'snow':'moon')+weatherNames[wi]+'<em></em>'+(cfg.mode==='king'?'75 s':cfg.mode==='endless'||cfg.mode==='sandbox'?'Unltd.':(o.length/1000).toFixed(1)+' km')+'<em></em>'+o.opponents+' rival'+(o.opponents===1?'':'s')
+ $('weather').innerHTML=icon(wi<3?'sun':wi===3||wi===9?'cloud':wi<7?'snow':'moon')+weatherNames[wi]+'<em></em>'+(cfg.mode==='king'?'75 s':cfg.mode==='endless'||cfg.mode==='sandbox'?'Unltd.':(o.length/1000).toFixed(1)+' km')+'<em></em>'+((cfg.mode==='daily')?modes[options(cfg).mode]:o.opponents+' rival'+(o.opponents===1?'':'s'))
 }
 export function panel(label,html,buttons='',keep=false){
+ $('home').inert=true
  $('title').textContent=label;$('content').innerHTML=html;$('actions').innerHTML=buttons
  $('overlay').hidden=false;if(!keep){$('content').scrollTop=0;$('close').focus()}
 }
@@ -99,13 +100,13 @@ export function settings(o,tab=0){
 }
 export function help(tab=0){
  const controls=[['W / ↑','Accelerate downhill'],['A D / ← →','Steer or aim in golf'],['S / ↓','Brake or roll back in the arena'],['Space','Boost and hop, or launch in golf'],['Shift','Compact the snow'],['Q','Use held power-up'],['R','Recover at checkpoint'],['C','Cycle cameras'],['Drag / scroll','Orbit and zoom'],['H / F','Hide HUD / fullscreen'],['Esc','Pause or resume']]
- panel('Field guide',tabs('help',['Controls','Snow & terrain','Power-ups'],tab)+(tab===0?controls.map(([k,v])=>'<div class="row"><kbd>'+k+'</kbd>'+v+'</div>').join(''):tab===1?'<p>Hold W to gain speed. Look for bright drifts to grow fast. Packed runs trade growth for speed. Blue ice carries your momentum, so steer early. Skip the dark water and rough gravel.</p><p>At 30 cm you can gather snow clumps. Around 3 m you can break fences. At 5 m look for small trees, at 10 m try vehicles, then aim for the village. A fast direct hit packs more force.</p><p>Shift firms up the shell at the cost of size. Checkpoints are 200 m apart. Collect floating crystals, then press Q to trigger a power. A pickup replaces the one you hold.</p><p>Arcade encourages extreme growth. Simulation gathers a finite strip of snow. Set power-up frequency to zero to run without pickups.</p>':powers.map((p,i)=>'<div class="row"><b>'+p+'</b><span>'+effects[i]+'</span></div>').join('')))
+ panel('Field guide',tabs('help',['Controls','Snow & terrain','Power-ups'],tab)+(tab===0?controls.map(([k,v])=>'<div class="row"><kbd>'+k+'</kbd>'+v+'</div>').join(''):tab===1?'<p>Hold W to gain speed. Look for bright drifts to grow fast. Packed runs trade growth for speed. Blue ice carries your momentum, so steer early. Skip the dark water and rough gravel.</p><p>At 30 cm you can gather snow clumps. Around 3 m you can break fences. At 5 m look for small trees, at 10 m try vehicles, then aim for the village. A fast direct hit packs more force.</p><p>Shift firms up the shell at the cost of size. Checkpoints are 200 m apart. Collect floating crystals, then press Q to trigger a power. Use the one you hold before picking up another.</p><p>Arcade encourages extreme growth. Simulation gathers a finite strip of snow. Set power-up frequency to zero to run without pickups.</p>':powers.map((p,i)=>'<div class="row"><b>'+p+'</b><span>'+effects[i]+'</span></div>').join('')))
 }
 export function customize(profile,tab=0,keep=false){
  const o=profile.data.settings,free=o.mode==='sandbox'
- const level=free?o.freeUpgrades??=Array(9).fill(0):o.upgrades
+ const level=free?(o.freeUpgrades??=Array(9).fill(0)):o.upgrades
  const skinContent=control(o,['skin','Snow finish',skins])+'<label class="row">Custom tint<input data-option="tint" type="color" value="'+o.tint+'"></label><p>Choose Custom color to use your tint.</p>'
- const upContent='<p>'+(free?'Sandbox upgrades are free and separate from your racing setup.':profile.data.xp+' XP earned · '+profile.points+' points available. Earn one point per 150 XP. Click a category to improve it.')+'</p>'+level.map((v,i)=>'<div class="row">'+upgrades[i]+'<b>'+v+' / 3</b>'+btn('upgrade='+i,v===3?'Max':'+ Level')+'</div>').join('')
+ const upContent='<p>'+(free?'Sandbox upgrades are free and separate from your racing setup.':profile.data.xp+' XP earned · '+profile.points+' points available. Earn one point per 150 XP. Click + Level to improve it.')+'</p>'+level.map((v,i)=>'<div class="row">'+upgrades[i]+'<b>'+v+' / 3</b>'+btn('upgrade='+i,v===3?'Max':'+ Level')+'</div>').join('')
  panel('Customize',tabs('custom',['Snowball','Upgrades'],tab)+(tab?upContent:skinContent),(tab?btn('refund','Reset upgrades'):'')+btn('apply','Done','btn primary'),keep)
 }
 const metrics=obj=>'<dl>'+Object.entries(obj).map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')+'</dl>'
@@ -128,12 +129,12 @@ export function report(r,xp){
  c.font='bold 20px UI';c.fillStyle='#fff'
  const p=r.path,peak=Math.max(1,s.maxSpeed)
  function line(index,x,y,width,height,color,label){
-  let lo=Infinity,hi=-Infinity
-  for(let a of p){lo=Math.min(lo,a[index]);hi=Math.max(hi,a[index])}
+  let lo=Infinity,hi=-Infinity,front=Infinity,back=-Infinity
+  for(let a of p){lo=Math.min(lo,a[index]);hi=Math.max(hi,a[index]);front=Math.min(front,a[3]);back=Math.max(back,a[3])}
   c.beginPath();c.strokeStyle=color;c.lineWidth=3
   for(let a of p){
    let u=x+width*a[0]/Math.max(.01,s.time),v=y+height*(1-(a[index]-lo)/Math.max(1,hi-lo))
-   if(index===1)c.lineTo(v+742,285-(a[3]-p[0][3])/Math.max(1,r.o.length,p[p.length-1][3])*216)
+   if(index===1)c.lineTo(v+496,285-(a[3]-front)/Math.max(1,back-front)*216)
    else c.lineTo(u,v)
   }
   c.stroke();c.fillStyle=color;c.fillText(label,x,y-15)
@@ -141,8 +142,8 @@ export function report(r,xp){
  line(2,32,65,460,90,'#90cfff','Elevation')
  line(5,32,218,460,90,'#defd43','Speed · '+speed(peak)+' peak')
  line(1,561,65,160,135,'#ff9460','Route')
- for(const [x,diameter] of [[821,r.o.start],[983,s.diameter]]){
-  c.beginPath();c.arc(x,172,Math.max(3,65*diameter/Math.max(s.diameter,r.o.start)),0,Math.PI*2)
+ for(const [x,diameter] of [[821,p[0][4]*2],[983,s.diameter]]){
+  c.beginPath();c.arc(x,172,Math.max(3,65*diameter/Math.max(s.diameter,p[0][4]*2)),0,Math.PI*2)
   c.fillStyle='#e7f3ff';c.fill();c.fillText(diam(diameter),x-46,279)
  }
  c.fillText('Start',783,50);c.fillText('Finish',944,50)
@@ -187,7 +188,7 @@ export function hud(sim){
  $('mini').hidden=!o.map
  if(o.map)minimap(sim)
  $('speed').innerHTML='<strong>'+Math.round(3.6*b.speed)+'</strong> KM/H<small>'+surfaces[b.surface]+'</small>'
- $('size').innerHTML='<b>Ø '+diam(s.diameter)+' · '+mass(s.mass)+'</b><small>'+Math.round(sim.top-s.descent+o.length*.44+860).toLocaleString()+' m alt · '+Math.round(100*b.integrity)+'% shell</small>'
+ $('size').innerHTML='<b>Ø '+diam(s.diameter)+' · '+mass(s.mass)+'</b><small>'+Math.round(sim.world.height(b.x,b.s)+o.length*.44+860).toLocaleString()+' m alt · '+Math.round(100*b.integrity)+'% shell</small>'
  $('goal').innerHTML=sim.golf?(b.stopped?'Space to launch<div class="rail"><div style="width:'+100*sim.charge+'%"></div></div>':'S to brake · '+dist(Math.hypot(b.s-sim.target.s,b.x-sim.target.x))+' to flag'):sim.king?b.points.toFixed(1)+' pts · Hold the ring':sim.escape?(sim.buried?'Buried · '+(3-sim.buried).toFixed(1)+' s':Math.floor(b.s-sim.avalanches[0].s)+' m ahead of slide'):o.mode==='derby'?s.destruction+' smashed':o.mode==='speed'?'Best · '+speed(s.maxSpeed):clock(s.time)+' · '+s.score.toLocaleString()+' pts'
  $('pickup').innerHTML=(b.active>=0?powers[b.active]+' · '+b.remaining.toFixed(1)+' s<br>':'')+(b.power>=0?'<kbd>Q</kbd> '+powers[b.power]:!sim.golf?(b.cooldown>0?'Boost · '+b.cooldown.toFixed(1)+' s':'<kbd>Space</kbd> Boost'):'')
  $('hint').textContent=sim.time<5?sim.golf?'A / D to aim · Space to launch':sim.king?'WASD to move · Bump rivals out of the ring':o.mode==='race'?'W to accelerate · A / D to steer · S to brake':descriptions[modeList.indexOf(o.mode)]:''

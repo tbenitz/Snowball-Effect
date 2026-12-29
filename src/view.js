@@ -1,4 +1,5 @@
 import * as T from '../vendor/three.module.min.js'
+import {Optics} from './optics.js'
 import {World} from './world.js'
 import {Scenery} from './models.js'
 import {Field} from './objects.js'
@@ -51,7 +52,7 @@ export class View{
   this.camera=new T.PerspectiveCamera(54,1,.02,4500)
   gl.shadowMap.enabled=o.quality>0
   this.field=new Field(w,o,menu)
-  this.apex=this.w.height(0,0)
+  if(o.quality>1)this.optics=new Optics(gl,o.quality)
   this.ratio=1
   this.resize()
   w.mount(scene)
@@ -76,25 +77,27 @@ export class View{
  menuFrame(time,dt){
   const {camera:c,w,field,o}=this,portrait=c.aspect<.85
   const depth=6.25,r=portrait?.88:1.36,slide=sin(time*.21)*.13
-  const x=portrait?depth*.16:depth*min(.47,.21*c.aspect),s=depth
+  const x=portrait?depth*.104:depth*min(.47,.21*c.aspect),s=depth
   const y=w.height(x,s)+r*1.02
   const b={x,y,s,r,vx:0,vs:0,active:-1,grounded:true}
   c.fov=portrait?60:52
-  c.position.set(slide,y+depth*(portrait?.065:.217)+.053*sin(time*.4),0)
-  c.rotation.set(portrait?-.17:-.132,slide*.08,0)
+  const eyeY=max(.41,y+depth*.217)+.041*sin(time*.4)
+  c.position.set(slide,eyeY,0)
+  const pitch=Math.atan2(eyeY-y,depth)
+  c.rotation.set(-pitch+(portrait?-.085:.082),slide*.08,0)
   c.updateProjectionMatrix()
   this.rollers[0].update(b,w,time)
   const list=field.visible(0)
   w.update(0,0,time,c)
   this.scenery.sync(list,0,0,dt,c)
   this.fx.update(null,b,list,time,dt)
-  this.gl.render(this.scene,c)
+  this.render(b,dt)
  }
  event(type,d,b){
   if(!d.ball)return
   const {obj,ball,speed,dirX,dirS}=d
   if(type==='break'){
-   if(!d.slide&&!ball.index)this.rollers[0].catch(obj.type)
+   if(!d.slide&&!ball.index){this.rollers[0].r=ball.r;this.rollers[0].catch(obj.type)}
    if(abs(obj.s-b.s)<130+2*b.r&&abs(obj.x-b.x)<90+b.r){
     this.scenery.breakObject(obj,speed,dirX,dirS)
     this.fx.puff({...obj,y:obj.y+obj.r,r:min(5,obj.r*1.5)},12)
@@ -164,13 +167,13 @@ export class View{
   c.near=min(1,max(.009,r*.037));c.updateProjectionMatrix()
   this.snap=false
  }
- draw(sim,dt,keys={},ghost){
+ draw(sim,dt,keys={},ghost,elapsed=dt){
   const {w,field,camera:c,scene}=this
   const b=sim.balls[0],t=sim.time
   this.follow(b,sim,dt,keys)
   w.update(b.x,b.s,t,c)
   const items=field.visible(b.s)
-  this.scenery.sync(items,b.x,b.s,dt,c)
+  this.scenery.sync(items,b.x,b.s,elapsed,c)
   for(let i=0;i<sim.balls.length;i++){
    const p=sim.balls[i]
    let a=this.rollers[i]??=new Roller(scene,this.o,i)
@@ -190,10 +193,15 @@ export class View{
    this.arrow.setDirection(new V(sin(b.aim),-.125,-cos(b.aim)).normalize())
    this.arrow.setLength(1+sim.charge*3,.4,.27)
   }
-  this.fx.update(sim,b,items,t,dt)
+  this.fx.update(sim,b,items,t,elapsed)
   this.gl.render(scene,c)
  }
+ render(b,dt){
+  if(this.optics)this.optics.draw(this.gl,this.scene,this.camera,this.w,b,dt)
+  else this.gl.render(this.scene,this.camera)
+ }
  dispose(){
+  this.optics?.dispose()
   this.scenery.dispose()
   this.w.dispose()
   this.scene.environment?.dispose()
